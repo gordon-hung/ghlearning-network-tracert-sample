@@ -1,44 +1,61 @@
-# network-tracert-sample
-ASP.NET Core 8.0 Tracert
+# ghlearning-network-tracert-sample
 
-This diagnostic tool determines the path taken to a destination by sending Internet Control Message Protocol (ICMP) echo Request or ICMPv6 messages to the destination with incrementally increasing time to live (TTL) field values. Each router along the path is required to decrement the TTL in an IP packet by at least 1 before forwarding it. Effectively, the TTL is a maximum link counter. When the TTL on a packet reaches 0, the router is expected to return an ICMP time Exceeded message to the source computer.
+[![.NET](https://github.com/gordon-hung/ghlearning-network-tracert-sample/actions/workflows/dotnet.yml/badge.svg)](https://github.com/gordon-hung/ghlearning-network-tracert-sample/actions/workflows/dotnet.yml) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/gordon-hung/ghlearning-network-tracert-sample) [![codecov](https://codecov.io/gh/gordon-hung/ghlearning-network-tracert-sample/graph/badge.svg)](https://codecov.io/gh/gordon-hung/ghlearning-network-tracert-sample)
 
-This command determines the path by sending the first echo Request message with a TTL of 1 and incrementing the TTL by 1 on each subsequent transmission until the target responds or the maximum number of hops is reached. The maximum number of hops is 30 by default and can be specified using the /h parameter.
+**English** | [繁體中文](README.zh-TW.md)
 
-The path is determined by examining the ICMP time Exceeded messages returned by intermediate routers and the echo Reply message returned by the destination. However, some routers don't return time Exceeded messages for packets with expired TTL values and are invisible to the tracert command. In this case, a row of asterisks (*) is displayed for that hop. The path displayed is the list of near/side router interfaces of the routers in the path between a source host and a destination. The near/side interface is the interface of the router that is closest to the sending host in the path.
+An ASP.NET Core Web API that works like the `tracert` command. It sends ICMP echo requests to a destination with a time-to-live (TTL) that starts at 1 and grows by 1 on every request, and streams one entry per hop until the destination replies or the maximum number of hops is reached.
+
+Each router along the path decrements the TTL by at least 1 before forwarding a packet. When the TTL reaches 0, the router returns an ICMP *Time Exceeded* message, which reveals that hop. Some routers do not return *Time Exceeded* messages and are invisible to `tracert`; those hops time out.
 
 ```sh
 tracert [/d] [/h <maximumhops>] [/j <hostlist>] [/w <timeout>] [/R] [/S <srcaddr>] [/4][/6] <targetname>
-```
-
-## example
-
-```sh
 tracert google.com
 ```
 
+## Tech stack
+
+- .NET 11 / ASP.NET Core Web API
+- `System.Net.NetworkInformation.Ping` with `PingOptions.Ttl`, and `System.Net.Dns`
+- Swagger UI (Swashbuckle)
+- xUnit and NSubstitute
+
+## Project structure
+
+| Project | Responsibility |
+|---|---|
+| `TracertSample` | Web API. `TracertController` resolves the domain and walks the route hop by hop. `Services/IDnsResolver` (`HostDnsResolver`) wraps `Dns`; `Services/ITracePingSender` (`TracePingSender`) wraps `Ping`. `Models/TracertEntry` describes one hop. |
+| `TracertSample.UnitTest` | Unit tests for the controllers, `TracertEntry` and the service implementations (against localhost). |
+
+## API
+
+| Method | Route | Description |
+|---|---|---|
+| GET | `/api/tracert/{domain}?maxHops=30` | Streams a `TracertEntry` (`HopID`, `Address`, `Hostname`, `ReplyTime`, `ReplyStatus`) for every hop. |
+| GET | `/api/info` | Machine name, host name, host IP, environment, OS version and processor count. |
+| GET | `/healthz` | Health check. |
+
+## Getting started
+
+Prerequisite: [.NET 11 SDK](https://dotnet.microsoft.com/download).
+
+```bash
+dotnet restore
+dotnet build
+dotnet test
+dotnet run --project TracertSample
+```
+
+Open `/swagger` to try the API, or use `TracertSample/TracertSample.http`.
+
 ## Custom ping payloads on Linux
 
-### Source
-- [Breaking change: Custom ping payloads on Linux - .NET | Microsoft Learn](https://learn.microsoft.com/en-us/dotnet/core/compatibility/networking/7.0/ping-custom-payload-linux) - Custom ping payloads on Linux
+Source: [Breaking change: Custom ping payloads on Linux - .NET | Microsoft Learn](https://learn.microsoft.com/en-us/dotnet/core/compatibility/networking/7.0/ping-custom-payload-linux)
 
-### Previous behavior
-In previous versions, the ping packet payload was silently ignored (that is, it wasn't sent) on non-privileged Linux processes.
+- **Previous behavior:** the ping packet payload was silently ignored (not sent) on non-privileged Linux processes.
+- **New behavior (since .NET 7):** a `PlatformNotSupportedException` is thrown if you send a custom ping payload from a non-privileged Linux process.
+- **Recommended action:** if a payload is necessary, run the application as root or grant the `cap_net_raw` capability with `setcap`. Otherwise use a `Ping.SendPingAsync` overload without a custom payload, or pass an empty array. This sample sends no custom payload (`buffer: null`).
 
-### New behavior
-Starting in .NET 7, a PlatformNotSupportedException is thrown if you attempt to send a custom ping packet payload when running in non-privileged Linux process.
+## For AI agents
 
-### Version introduced
-.NET 7
-
-### Type of breaking change
-This change can affect binary compatibility.
-
-### Reason for change
-It's better to signal to the user that the operation cannot be performed instead of silently dropping the payload.
-
-### Recommended action
-If a ping payload is necessary, run the application as root, or grant the cap_net_raw capability using the setcap utility.
-
-Otherwise, use an overload of `${Ping.SendPingAsync}` that does not accept a custom payload, or pass in an empty array.
-
+See [AGENTS.md](AGENTS.md) for repository conventions and commands.

@@ -1,6 +1,11 @@
 @TracertSample_HostAddress = http://localhost:5116
 
-GET {{TracertSample_HostAddress}}/weatherforecast/
+GET {{TracertSample_HostAddress}}/api/info
+Accept: application/json
+
+###
+
+GET {{TracertSample_HostAddress}}/api/tracert/google.com?maxHops=30
 Accept: application/json
 
 ###

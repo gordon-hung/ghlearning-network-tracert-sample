@@ -1,8 +1,10 @@
-using System.Net.Mime;
+﻿using System.Net.Mime;
 using System.Net.NetworkInformation;
 using System.Text.Json.Serialization;
 
 using Microsoft.AspNetCore.Mvc;
+
+using TracertSample.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,7 +29,10 @@ builder.Services.AddSwaggerGen(c =>
     }
 });
 
-builder.Services.AddTransient<Ping>();
+builder.Services
+    .AddTransient<Ping>()
+    .AddTransient<ITracePingSender, TracePingSender>()
+    .AddSingleton<IDnsResolver, HostDnsResolver>();
 
 builder.Services.AddHealthChecks();
 
